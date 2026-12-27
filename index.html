@@ -186,10 +186,11 @@ let ac=null, master=null, eng=null, engG=null, sound=true;
 try{ sound=localStorage.getItem('snd')!=='0'; }catch(e){}
 function audioOn(){
   try{
-    if(!ac){ ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.connect(ac.destination);
+    if(!ac){ if(navigator.audioSession) try{ navigator.audioSession.type='playback'; }catch(e){}   // айфон: звук и в беззвучном режиме
+      ac=new (window.AudioContext||window.webkitAudioContext)(); master=ac.createGain(); master.connect(ac.destination);
       eng=ac.createOscillator(); eng.type='sawtooth'; const f=ac.createBiquadFilter(); f.type='lowpass'; f.frequency.value=260;
       engG=ac.createGain(); engG.gain.value=0; eng.connect(f); f.connect(engG); engG.connect(master); eng.start(); }
-    if(ac.state!=='running') ac.resume();
+    if(ac.state!=='running') ac.resume().catch(()=>{});
     master.gain.value=sound?1:0;
   }catch(e){ ac=null; }
 }
@@ -487,6 +488,8 @@ addEventListener('pointerdown',e=>{ const p=pos(e); audioOn();
 addEventListener('pointermove',e=>{ if(!pt||e.pointerId!==pt.id) return; const p=pos(e),d=p.x-pt.x; if(Math.abs(d)>16){ if(state==='garage'){ if(!pt.moved) page(-Math.sign(d)); } else steer(Math.sign(d)); pt.x=p.x;pt.moved=true; } });
 addEventListener('pointerup',e=>{ if(pt&&e.pointerId===pt.id&&!pt.moved) steer(pt.x0<W/2?-1:1); pt=null; });
 addEventListener('pointercancel',()=>{pt=null;});
+// телефоны разрешают включить звук, только когда палец отпущен, одного касания мало
+for(const n of ['pointerup','touchend','click']) addEventListener(n,()=>{ if(!ac||ac.state!=='running') audioOn(); },{capture:true,passive:true});
 addEventListener('contextmenu',e=>e.preventDefault());
 addEventListener('keydown',e=>{ if(e.repeat) return; const k=e.code;
   if(k==='ArrowLeft'||k==='KeyA') steer(-1); else if(k==='ArrowRight'||k==='KeyD') steer(1);
